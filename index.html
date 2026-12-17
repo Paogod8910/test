@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ระบบติดตามสถานการณ์ปะการังฟอกขาว — แดชบอร์ดผู้บริหาร</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+
+    <!-- ============ ส่วนหัว ============ -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 21c-1-3-1-5 0-8m0 0c-2-2-4-2-6-1m6 1c2-2 4-2 6-1M12 13c-1-3-1-5 0-9m0 4c-2-1-3-3-3-5m3 5c2-1 3-3 3-5M6 12c-2-1-3-3-3-5m3 5c0-2 1-4 2-5m10 5c2-1 3-3 3-5m-3 5c0-2-1-4-2-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <h1 id="appTitle">ระบบติดตามสถานการณ์ปะการังฟอกขาว</h1>
+          <p class="sub"><span id="appSubtitle">แดชบอร์ดแผนที่สำหรับผู้บริหาร</span> · ข้อมูล ณ <span id="dataAsOf">–</span></p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="demo-badge" id="demoBadge" title="ค่าทั้งหมดจำลองขึ้นเพื่อสาธิตหน้าจอ">ข้อมูลตัวอย่าง · ไม่ใช่ข้อมูลจริง</span>
+        <button class="btn ghost" id="btnTheme" type="button" aria-label="สลับโหมดสว่าง/มืด">โหมดมืด</button>
+        <button class="btn ghost" id="btnPrint" type="button">พิมพ์ / PDF</button>
+      </div>
+    </header>
+
+    <!-- ============ ตัวกรอง: พื้นที่ + เวลา ============ -->
+    <section class="filters" aria-label="ตัวกรอง">
+      <div class="seg" id="regionFilter" role="radiogroup" aria-label="เลือกพื้นที่"></div>
+      <div class="timebox">
+        <button class="btn icon" id="btnPlay" type="button" aria-label="เล่นภาพเคลื่อนไหวตามเวลา">▶</button>
+        <label for="weekSlider" class="time-label">สัปดาห์ที่เริ่ม <strong id="weekLabel">–</strong>
+          <span class="forecast-tag" id="forecastTag" hidden>คาดการณ์</span></label>
+        <input type="range" id="weekSlider" min="0" max="0" step="1" value="0">
+      </div>
+    </section>
+
+    <!-- ============ สรุปสถานการณ์ ============ -->
+    <section class="headline" id="headline" aria-live="polite"></section>
+
+    <!-- ============ ตัวชี้วัดหลัก ============ -->
+    <section class="kpis" id="kpis" aria-label="ตัวชี้วัดหลัก"></section>
+
+    <!-- ============ แผนที่ + แผงข้อมูล ============ -->
+    <main class="main">
+      <div class="map-wrap">
+        <div id="map" aria-label="แผนที่สถานการณ์ปะการังฟอกขาว"></div>
+      </div>
+
+      <aside class="side">
+        <section class="card">
+          <header class="card-h">
+            <h2>ประเด็นที่ต้องตัดสินใจ</h2>
+            <span class="muted small" id="decisionScope"></span>
+          </header>
+          <ol class="decisions" id="decisions"></ol>
+        </section>
+
+        <section class="card">
+          <header class="card-h">
+            <h2>สถานะการฟอกขาวของแหล่งปะการัง</h2>
+            <span class="muted small" id="statusCount"></span>
+          </header>
+          <div class="segbar" id="statusBar" role="img"></div>
+          <ul class="legend-row" id="statusLegend"></ul>
+        </section>
+
+        <section class="card">
+          <header class="card-h">
+            <h2>ความร้อนสะสมสูงสุดรายภูมิภาค (DHW, °C-สัปดาห์)</h2>
+            <button class="btn link" id="btnChartTable" type="button" aria-expanded="false">ดูเป็นตาราง</button>
+          </header>
+          <ul class="legend-row" id="chartLegend"></ul>
+          <div class="chart" id="dhwChart"></div>
+          <div class="chart-table" id="dhwTable" hidden></div>
+          <p class="caveat">เส้นแนวนอน: DHW 4 = เสี่ยงฟอกขาวมีนัยสำคัญ · DHW 8 = ฟอกขาวรุนแรงและเริ่มตาย (เกณฑ์ NOAA CRW) · คลิกกราฟเพื่อเลือกสัปดาห์</p>
+        </section>
+
+        <section class="card">
+          <header class="card-h">
+            <h2>แหล่งที่ต้องให้ความสำคัญก่อน</h2>
+            <span class="muted small">เรียงตามคะแนนความเสี่ยง</span>
+          </header>
+          <div class="table-wrap">
+            <table class="ptable" id="priorityTable">
+              <thead>
+                <tr>
+                  <th>แหล่งปะการัง</th>
+                  <th>ระดับเตือนภัย</th>
+                  <th class="num">DHW</th>
+                  <th class="num">ฟอกขาว</th>
+                  <th>ข้อเสนอแนะ</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- ============ แหล่งข้อมูล / วิธีการ ============ -->
+    <footer class="foot">
+      <div>
+        <h3>แหล่งข้อมูล</h3>
+        <ul id="sources"></ul>
+      </div>
+      <div>
+        <h3>นิยามสำคัญ</h3>
+        <ul>
+          <li><strong>HotSpot</strong> — อุณหภูมิผิวน้ำที่สูงกว่าค่าเฉลี่ยเดือนที่ร้อนที่สุด (MMM)</li>
+          <li><strong>DHW</strong> — ผลรวม HotSpot ≥ 1 °C ย้อนหลัง 12 สัปดาห์ (°C-สัปดาห์)</li>
+          <li><strong>ระดับเตือนภัย</strong> — เฝ้าระวัง (0 &lt; HS &lt; 1) · เตือนภัย (HS ≥ 1, DHW &lt; 4) · ระดับ 1 (DHW 4–8) · ระดับ 2 (DHW 8–12) · ระดับ 3+ (DHW ≥ 12)</li>
+          <li><strong>การฟอกขาว (%)</strong> — สัดส่วนโคโลนีที่ฟอกขาวจากการสำรวจภาคสนามล่าสุด</li>
+          <li>ระดับเตือนภัยบอก “ความร้อนตอนนี้” ส่วน % ฟอกขาวบอก “ผลกระทบที่เกิดแล้ว” — แหล่งที่ผ่านจุดร้อนสุดไปแล้วอาจอยู่ระดับเฝ้าระวังแต่ฟอกขาวสูง</li>
+        </ul>
+      </div>
+      <div>
+        <h3>หมายเหตุเทมเพลต</h3>
+        <ul>
+          <li>ข้อมูลทั้งหมดในหน้านี้จำลองขึ้น ขอบเขตอุทยานเป็นวงกลมโดยประมาณ</li>
+          <li>แทนที่ไฟล์ <code>data/demo-data.js</code> ด้วยข้อมูลจริงตามพจนานุกรมใน README.md</li>
+          <li>ชั้นข้อมูล “NOAA CRW DHW (ล่าสุด)” เป็นข้อมูลจริงจากดาวเทียม ไม่ผูกกับแถบเวลา</li>
+        </ul>
+      </div>
+    </footer>
+  </div>
+
+  <div class="tooltip" id="chartTip" role="status" hidden></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="data/demo-data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
